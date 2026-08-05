@@ -1,0 +1,130 @@
+#PRImary
+Vol,   0.5690, 1.5000
+kelim, 0.5000, 2.7000
+k12,   0.0100, 0.0800
+k21,   0.2000, 0.9000
+kFeon, 100.0!
+maxkFeoff,0.1,10.00
+Feoff50, 0.10,20.0000
+HFeoff, 0.750, 1.2500
+kgs,   0.0001, 5.0000
+kgr,   0.0001, 5.0000
+Akpvds,0.0001, 0.9900
+kpvdr, 0.0001, 5.0000
+kepvd, 0.0001, 5.0000
+maxkks, 0.001, 5.0000
+Cef50s, 0, 10
+Hcefs, 0.75, 1.25
+AmaxkksFe, 3.1, 10.0
+Cef50sFe, 0, 10
+HcefsFe, 0.75, 1.25
+Amaxkkr, 0.1, 0.9
+Cef50r, 0.6000, 6.000
+Hcefr, 0.75, 1.25
+Cef50rFe, 0, 10
+HCefrFe, 0.5, 1.5
+
+#COVariates
+
+#SECondary
+kFeoff = maxkfeoff /( 1.0d0 + (Feoff50/X(4))**HFeoff)
+kpvds = Akpvds * kpvdr
+maxkksFe = AmaxkksFe * maxkks
+kks = maxkks / (1.0d0 + (Cef50s/X(2))**HCefs) + maxkksFe / (1.0d0 + (Cef50sFe/X(3))**HCefsFe)
+maxkkr = Amaxkkr * maxkks
+maxkkrFe = Amaxkkr * maxkksFe
+kkr = maxkkr / (1.0d0 + (Cef50r/X(2))**HCefr) + maxkkrFe / (1.0d0 + (Cef50rFe/X(3))**HCefrFe)
+
+#DIFFeq
+XP(1) = rateiv(1) - (kelim + k12) * X(1) + k21*X(2)
+XP(2) = k12 * X(1) - (k21 + kFeon)* X(2) + kFeoff*X(3)
+XP(3) = kFeon*X(2) - kFeoff*X(3)
+XP(4) = kpvds * X(5) + kpvdr * X(6)  - kepvd*X(4)
+XP(5) = (kgs - kks) * X(5)
+XP(6) = (kgr - kkr) * X(6)
+
+# Notes ----------------------------------------------------
+#
+# FDC human dose:
+# (60 to 119 mL/min - Recommended dosage)
+# 0.75 - 2g IV infused for 3h, infused every 8h
+#
+# input(1) = rateiv(1) = cefiderocol dose (mg/Hr during time in t0 to tstop) or (mg at time, t)
+#
+# X(1) Blood mg of cefiderocol
+# X(2) Lung amount of cefiderocol
+# X(3) Lung amount of cefiderocol-Fe
+# X(4) Lung amount of pyoverdin
+# X(5) Lung amount of pseudomonas, susceptible
+# X(6) Lung amount of pseudomonas, resistant
+#
+# Several effects have a sigmoidal magnitude (kFeoff, kks, and kkr ):
+# Hill effect equation: effect = maxEffect/(1 + (Conc50/Conc)**HillConst)
+#
+# The differential equations (XP) describe a PK/PD system where,
+# 1) Chelated drug is way more effective, faster, than non-chelated drug
+# 2) Relative kill rate (chelated vs. non-chelated drug) is the same for s and r; but r is killed slower than s.
+#
+#DIFFeq
+# XP(1) = rateiv(1) - (kelim + k12) * X(1) + k21*X(2) 
+#
+# KFe0 = 0.4 # 40% of the CEF is chelated in absence of drug
+# drugEff = maxkfeoff /( 1.0d0 + (Feoff50/X(4))**HFeoff) # Hill effect model
+#
+# kFeoff = kFeon/KFe0 + drugEff # rate of Fe unbinding
+#
+# XP(2) = k12 * X(1) - (k21 + kFeon)* X(2) + kFeoff*X(3)
+# XP(3) = kFeon*X(2) - kFeoff*X(3)
+#
+# kpvds = Akpvds * kpvdr # PVD is produced slower by PA-S than by PA-R
+#
+#  Akpvds in (0.0001,  0.9900)
+#
+# XP(4) = kpvds * X(5) + kpvdr * X(6)  - kepvd*X(4) # PVD
+#
+# maxkksFe = AmaxkksFe * maxkks # effect of CEF-Fe on kill is much greater than CEF
+#
+# AmaxkksFe, 3.1, 10.0, i.e. 3-10x faster
+#
+# kks = maxkks / (1.0d0 + (Cef50s/X(2))**HCefs) + maxkksFe / (1.0d0 + (Cef50sFe/X(3))**HCefsFe)
+#
+# XP(5) = (kgs - kks) * X(5) # Pseudomonas, susceptible population
+#
+# maxkkr = Amaxkkr * maxkks # the effect of CEF on resistant clone is less than on susceptible clone
+#
+# Amaxkkr in (0.1, 0.9), is applied to both chelated and non-chelated kill rates
+#
+# maxkkrFe = Amaxkkr * maxkksFe
+#
+# kkr = maxkkr / (1.0d0 + (Cef50r/X(2))**HCefr) + maxkkrFe / (1.0d0 + (Cef50rFe/X(3))**HCefrFe)
+#
+# XP(6) = (kgr - kkr) * X(6) # Pseudomonas, resistant population
+#
+# output(1) = Y(1) = cefiderocol blood concentration, [CEF] is Normally distributed
+# output(2) = Y(2) = total CFU, Pseudomonas are Poisson distributed
+# output(3) = Y(3) = resistant CFU, Poisson
+#
+# Notes ------------------------------------------------
+
+#OUTput
+Y(1) = X(1) / Vol
+Y(2) = X(5) + X(6)
+Y(3) = X(6)
+
+#ERRor
+G=10
+0.0001,0.1000,0.0,0.0,0,0
+0.0001,0.1000,0.0,0.0,0,229
+0.0001,0.1000,0.0,0.0,0,229
+
+#EXTra
+[format]
+       function HillEffect(Conc, maxEffect,Conc50,HillConst)
+       implicit none
+
+       real*8 Conc, Conc50, Hillconst,HillEffect
+
+          HillEffect = maxEffect /(1.0d0 + (Conc50/Conc)**HillConst)
+
+       return
+[\format]

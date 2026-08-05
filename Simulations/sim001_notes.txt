@@ -1,0 +1,179 @@
+#
+# Mouse (see ModelDiagram_v2_ACMG.pptx)
+#
+
+#PRImary
+kelim, 1.5000, 1.7000
+Akpvds, 0.55, 0.75
+
+#COVariates
+WTmg
+CFU0
+
+#SECondary
+
+#Cefidozol in blood
+# XP(1) = rateiv(1) - (kelim + k12) * X(1) + k21*X(2)
+# kelim, 0.5, 2.7
+k12 =  0.0214
+k21 =  0.4820
+Vol = 0.5690
+
+#Cefidozol in lung
+# XP(2) = k12 * X(1) - (k21 + kFeon)* X(2) + kFeoff*X(3)
+# XP(3) = kFeon*X(2) - kFeoff*X(3)
+kFeon = 40.0
+KFe0 = 10.0 # note: at equilibrium w/PVD ka = 10^32 /M
+maxkFeoff = 100.0
+Feoff50 = 3.0
+HFeoff = 1.25
+kFeoff = kFeon/KFe0 + Eff(X(4),maxkFeoff,Feoff50,HFeoff)
+
+# PVD
+# XP(4) = kpvds * X(5) + kpvdr * X(6)  - kepvd*X(4)
+kpvdr = 2.5
+kpvds = Akpvds * kpvdr
+#kepvd, 0.1000, 0.6000
+kepvd = 0.35
+
+# Susceptible and Resistant Pseudomonas
+#XP(5) = (kgs - kks) * X(5)
+#XP(6) = (kgr - kkr) * X(6)
+#kgs, 0.8, 0.9
+kgs = 0.85000
+#Akgr, 0.55, 0.65
+Akgr = 0.6
+kgr = Akgr * kgs
+
+#maxkks, 1.5, 3.5
+maxkks = 2.5
+Amaxkkr = 0.5
+AmaxkksFe = 7.5
+maxkkr = Amaxkkr * maxkks
+maxkksFe = AmaxkksFe * maxkks
+maxkkrFe = Amaxkkr * maxkksFe
+
+#Cef50s, 0.05, 0.5
+Cef50s = 0.275
+#Cef50r, 0.6, 6
+Cef50r = 3.3
+ACef50sFe = 0.25
+ACef50rFe = 0.25
+Cef50sFe = ACef50sFe * Cef50s
+Cef50rFe = ACef50rFe * Cef50r
+
+Hcefs = 1.0
+HcefsFe = 1.0
+Hcefr = 1.0
+HCefrFe = 1.0
+
+EffS =   Eff(X(2), maxkks,   Cef50s,   HCefs)
+EffSFe = Eff(X(3), maxkksfe, Cef50sFe, HCefsFe)
+EffR =   Eff(X(2), maxkkr,   Cef50r,   HCefr)
+EffRFe = Eff(X(3), maxkkrFe, Cef50rFe, HCefrFe)
+
+kks = EffS + EffSFe
+kkr = EffR + EffRFe
+
+#DIFFeq
+CFUmax = 10.0d7
+TotalCFU = X(5) + X(6)
+Ag = (CFUmax - TotalCFU)/CFUmax
+knats = 0.1
+knatr = 0.2
+XP(1) = rateiv(1) - (kelim + k12) * X(1) + k21*X(2)
+XP(2) = k12 * X(1) - (k21 + kFeon)* X(2) + kFeoff*X(3)
+XP(3) = kFeon*X(2) - kFeoff*X(3)
+XP(4) = kpvds * X(5) + kpvdr * X(6)  - kepvd*X(4)
+XP(5) = (Ag*kgs - kks - knats) * X(5)
+XP(6) = (Ag*kgr - kkr - knatr) * X(6)
+
+# Notes ----------------------------------------------------
+#
+#
+# Mouse dose:
+# 4-400 mg/kg
+#
+# FDC human dose:
+# (60 to 119 mL/min - Recommended dosage)
+# 0.75 - 2g IV infused for 3h, infused every 8h
+#
+# input(1) = rateiv(1) = cefiderocol dose (mg/Hr during time in t0 to tstop) or (mg at time, t)
+#
+# X(1) Blood mg of cefiderocol
+# X(2) Lung amount of cefiderocol
+# X(3) Lung amount of cefiderocol-Fe
+# X(4) Lung amount of pyoverdin
+# X(5) Lung amount of pseudomonas, susceptible
+# X(6) Lung amount of pseudomonas, resistant
+#
+# Several effects have a sigmoidal magnitude (kFeoff, kks, and kkr ):
+# Hill effect equation: effect = maxEffect/(1 + (Conc50/Conc)**HillConst)
+#
+# The differential equations (XP) describe a PK/PD system where,
+# 1) Chelated drug is way more effective, faster, than non-chelated drug
+# 2) Relative kill rate (chelated vs. non-chelated drug) is the same for s and r; but r is killed slower than s.
+#
+#DIFFeq
+# XP(1) = rateiv(1) - (kelim + k12) * X(1) + k21*X(2) 
+#
+# KFe0 = 0.4 # 40% of the CEF is chelated in absence of drug
+# drugEff = maxkfeoff /( 1.0d0 + (Feoff50/X(4))**HFeoff) # Hill effect model
+#
+# kFeoff = kFeon/KFe0 + drugEff # rate of Fe unbinding
+#
+# XP(2) = k12 * X(1) - (k21 + kFeon)* X(2) + kFeoff*X(3)
+# XP(3) = kFeon*X(2) - kFeoff*X(3)
+#
+# kpvds = Akpvds * kpvdr # PVD is produced slower by PA-S than by PA-R
+#
+#  Akpvds in (0.0001,  0.9900)
+#
+# XP(4) = kpvds * X(5) + kpvdr * X(6)  - kepvd*X(4) # PVD
+#
+# maxkksFe = AmaxkksFe * maxkks # effect of CEF-Fe on kill is much greater than CEF
+#
+# AmaxkksFe, 3.1, 10.0, i.e. 3-10x faster
+#
+# kks = maxkks / (1.0d0 + (Cef50s/X(2))**HCefs) + maxkksFe / (1.0d0 + (Cef50sFe/X(3))**HCefsFe)
+#
+# XP(5) = (kgs - kks) * X(5) # Pseudomonas, susceptible population
+#
+# maxkkr = Amaxkkr * maxkks # the effect of CEF on resistant clone is less than on susceptible clone
+#
+# Amaxkkr in (0.1, 0.9), is applied to both chelated and non-chelated kill rates
+#
+# maxkkrFe = Amaxkkr * maxkksFe
+#
+# kkr = maxkkr / (1.0d0 + (Cef50r/X(2))**HCefr) + maxkkrFe / (1.0d0 + (Cef50rFe/X(3))**HCefrFe)
+#
+# XP(6) = (kgr - kkr) * X(6) # Pseudomonas, resistant population
+#
+# output(1) = Y(1) = cefiderocol blood concentration, [CEF] is Normally distributed
+# output(2) = Y(2) = total CFU, Pseudomonas are Poisson distributed
+# output(3) = Y(3) = resistant CFU, Poisson
+#
+# Notes ------------------------------------------------
+
+#OUTput
+Y(1) = X(1) / (Vol*Wtmg)
+Y(2) = X(5) + X(6)
+Y(3) = X(6)
+
+#ERRor
+G=10
+0.0001,0.1000,0.0,0.0,0,0
+0.0001,0.1000,0.0,0.0,0,229
+0.0001,0.1000,0.0,0.0,0,229
+
+#EXTra
+[format]
+      function Eff(Conc, maxEffect,Conc50,HillConst)
+        implicit none
+
+        real*8 Conc, Conc50, Hillconst,Eff
+
+        Eff = maxEffect /(1.0d0 + (Conc50/Conc)**HillConst)
+
+      return
+[\format]

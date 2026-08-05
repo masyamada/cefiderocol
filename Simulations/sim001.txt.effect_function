@@ -1,0 +1,88 @@
+#PRImary
+kelim, 1.5000, 1.7000
+Akpvds, 0.55, 0.75
+
+#COVariates
+WTmg
+CFU0
+
+#SECondary
+k12 =  0.0214
+k21 =  0.4820
+Vol = 0.5690
+kFeon = 40.0
+KFe0 = 0.4
+maxkFeoff = 100.0
+Feoff50 = 3.0
+HFeoff = 1.25
+kFeoff = kFeon/KFe0 + Eff(X(4),maxkFeoff,Feoff50,HFeoff)
+kpvdr = 2.5
+kpvds = Akpvds * kpvdr
+kepvd = 0.35
+kgs = 0.85000
+Akgr = 0.6
+kgr = Akgr * kgs
+maxkks = 2.5
+Amaxkkr = 0.5
+AmaxkksFe = 7.5
+maxkkr = Amaxkkr * maxkks
+maxkksFe = AmaxkksFe * maxkks
+maxkkrFe = Amaxkkr * maxkksFe
+Cef50s = 0.275
+Cef50r = 3.3
+ACef50sFe = 0.25
+ACef50rFe = 0.25
+Cef50sFe = ACef50sFe * Cef50s
+Cef50rFe = ACef50rFe * Cef50r
+Hcefs = 1.0
+HcefsFe = 1.0
+Hcefr = 1.0
+HCefrFe = 1.0
+EffS =   Eff(X(2), maxkks,   Cef50s,   HCefs)
+EffSFe = Eff(X(3), maxkksfe, Cef50sFe, HCefsFe)
+EffR =   Eff(X(2), maxkkr,   Cef50r,   HCefr)
+EffRFe = Eff(X(3), maxkkrFe, Cef50rFe, HCefrFe)
+kks = EffS + EffSFe
+kkr = EffR + EffRFe
+
+#DIFFeq
+if (T.eq.0) then
+  X(5) = 0.975*CFU0
+  X(6) = 0.025*CFU0
+end if
+CFUmax = 10.0d12
+TotalCFU = X(5) + X(6)
+Ag = (CFUmax - TotalCFU)/CFUmax
+knats = 0.1
+knatr = 0.2
+XP(1) = rateiv(1) - (kelim + k12) * X(1) + k21*X(2)
+XP(2) = k12 * X(1) - (k21 + kFeon)* X(2) + kFeoff*X(3)
+XP(3) = kFeon*X(2) - kFeoff*X(3)
+XP(4) = kpvds * X(5) + kpvdr * X(6)  - kepvd*X(4)
+XP(5) = (Ag*kgs - kks - knats) * X(5)
+XP(6) = (Ag*kgr - kkr - knatr) * X(6)
+
+#OUTput
+Y(1) = X(1) / (Vol*WTmg)
+Y(2) = X(5) + X(6)
+Y(3) = X(6)
+
+#ERRor
+G=10
+0.0001,0.1000,0.0,0.0,0,0
+0.0001,0.1000,0.0,0.0,0,229
+0.0001,0.1000,0.0,0.0,0,229
+
+#EXTra
+[format]
+      function Eff(Conc,maxEffect,Conc50,HH)
+        implicit none
+
+        real*8 Conc, Conc50, HH, Eff
+
+        Eff = maxEffect
+     &    /(1.0d0 + (Conc50/Conc)**HH)
+
+      return
+[/format]
+
